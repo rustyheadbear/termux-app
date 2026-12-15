@@ -31,13 +31,11 @@
         <item name="android:windowTranslucentNavigation">true</item>
 
         <!-- Android 15 enforces edge-to-edge for apps targeting API 35+.
-             The terminal already consumes window insets (status/nav bar
-             heights via TermuxActivityRootView.WindowInsetsListener), but
-             opting out for now keeps the layout pixel-identical to the
-             targetSdk 28 build while the targetSdk 35 experiment is
-             evaluated. Remove this once edge-to-edge layout is verified
-             on a real Android 15/16 device. Ignored below API 35. -->
-        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
+             For targetSdk 28 (default build) edge-to-edge is NOT enforced,
+             but this flag was causing IME/keyboard issues in TUI apps (opencode, etc.).
+             Disabled for target28 build. For target35 experimental build
+             we'll handle edge-to-edge properly via WindowInsetsListener. -->
+        <!-- <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item> -->
 
         <!-- https://developer.android.com/training/tv/start/start.html#transition-color -->
         <item name="android:windowAllowReturnTransitionOverlap">true</item>
