@@ -106,6 +106,29 @@ static int create_subprocess(JNIEnv* env,
             fflush(stderr);
         }
         execvp(cmd, argv);
+        // Fallback for builds targeting API 29+ where Android may deny a
+        // direct exec of a binary located in the app home directory
+        // ($PREFIX/bin/*): retry through the system dynamic linker, which
+        // is always executable. The linker then loads cmd as the program
+        // with argv[0] preserved. This is only reached if the direct
+        // exec above failed, so the default (targetSdk 28) path is
+        // unaffected. See MODERNIZATION.md.
+        {
+#ifdef __LP64__
+            static const char linker_path[] = "/system/bin/linker64";
+#else
+            static const char linker_path[] = "/system/bin/linker";
+#endif
+            size_t argc = 0;
+            if (argv) while (argv[argc]) argc++;
+            // VLA: argc+2 entries (linker, cmd, argv[1..], NULL)
+            char* linker_argv[argc + 2];
+            linker_argv[0] = (char*) linker_path;
+            linker_argv[1] = (char*) cmd;
+            for (size_t i = 1; i < argc; i++) linker_argv[i + 1] = argv[i];
+            linker_argv[argc + 1] = NULL;
+            execve(linker_path, linker_argv, environ);
+        }
         // Show terminal output about failing exec() call:
         char* error_message;
         if (asprintf(&error_message, "exec(\"%s\")", cmd) == -1) error_message = "exec()";
