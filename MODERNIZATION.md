@@ -11,7 +11,7 @@
 | compileSdk | 36 | 36 (без изменений) |
 | minSdk | 21 (Android 5) | 24 (Android 7) |
 | AGP / Gradle / Java | 8.13.2 / 9.2.1 / 17 | без изменений |
-| Зависимости | core 1.13.1, material 1.12.0, guava **24.1 (2018)** | core 1.15.0, material 1.13.0, guava 32.1.3, annotation 1.9.1, desugar 2.1.5 |
+| Зависимости | core 1.13.1, material 1.12.0, guava **24.1 (2018)** | core 1.15.0, material 1.13.0, guava 31.1-jre (32 удалил `RecursiveDeleteOption`, который использует `FileUtils` — до 32 поднимемся, когда upstream перепишет этот код), annotation 1.9.1, desugar 2.1.5 |
 | 16 KB page size | нет | `-Wl,-z,max-page-size=16384` во всех трёх нативных модулях + `useLegacyPackaging false` + `android:pageSizeCompat` |
 | Foreground service | без типа (сломается при target ≥ 34) | `foregroundServiceType="specialUse"` + `FOREGROUND_SERVICE_SPECIAL_USE` + трёхаргументный `startForeground()` на API 31+ |
 | Predictive back | только `onBackPressed()` (на API 35+ не вызывается) | `OnBackPressedCallback` → тот же обработчик |
