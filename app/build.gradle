@@ -45,7 +45,7 @@ android {
         // TERMUX_TARGET_SDK allows CI to build an experimental APK with a
         // raised targetSdkVersion (e.g. 35 for Android 15) without changing
         // the default, safe value from gradle.properties. See MODERNIZATION.md.
-        targetSdkVersion (System.getenv("TERMUX_TARGET_SDK") ?: project.properties.targetSdkVersion).toInteger()
+        targetSdkVersion Integer.parseInt(System.getenv("TERMUX_TARGET_SDK") ?: (project.findProperty("targetSdkVersion") ?: "28").toString())
         versionCode 119
         versionName "0.119.0"
 
