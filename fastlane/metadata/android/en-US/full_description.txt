@@ -1,13 +1,26 @@
-Termux is a terminal emulator application enhanced with a large set of command line utilities ported to Android OS. The main goal is to bring a Linux command line experience to users of mobile devices with no rooting or other special setup required.
+Termux Modern — a modernized fork of Termux, optimized for Android 15/16 (API 35/36) with 16 KB page-size support, typed foreground services, and predictive back gestures.
 
-* Enjoy the Bash and Zsh shells.
-* Edit files with nano and vim.
-* Access servers over SSH.
-* Compile C/C++ code with clang.
-* Use the Python console as a pocket calculator.
-* Check out projects with Git and Subversion.
-* Run text-based games with frotz.
+Key improvements in this fork:
+• 16 KB page-size alignment for native libraries (required on Android 15+ devices)
+• Typed Foreground Service (specialUse) for Android 14+ compliance
+• Predictive back gesture support (OnBackPressedCallback) for Android 15+
+• Linker fallback for shell startup on targetSdk ≥29 — fixes exec() restrictions
+• Fixed keyboard/IME invocation in TUI apps (opencode, htop, vifm, etc.)
+• Updated dependencies: Core 1.15, Material 1.13, Guava 31.1, Desugar 2.1.5
+• minSdk 24 (Android 7), compileSdk 36, dual-APK builds (target28 stable + target35 experimental)
 
-At first start a small base system is being configured. The GNU Bash, Coreutils, Findutils and other core utilities are available out-of-box. Additionally, we provide more than 1000 other packages installable by using the 'pkg' utility which currently is a frontend for the 'apt' package manager. All provided software has been patched and compiled with Android NDK to provide max compatibility with Android OS.
+Termux Modern brings a full Linux command line experience to Android with no rooting required:
+* Enjoy Bash, Zsh, and Fish shells
+* Edit files with nano, vim, micro, helix
+* Access servers over SSH (OpenSSH included)
+* Compile code with clang, rustc, go, zig
+* Use Python, Node.js, Lua, Perl as pocket calculators
+* Manage projects with Git, GitHub CLI
+* Run text-based games and TUI applications with working keyboard input
+* 1000+ packages via 'pkg' (apt frontend), all patched for Android
 
-To learn more about application usage tips and tricks, long-press anywhere on the terminal and select the Help menu option to access Termux Wiki. This resource is also accessible directly in a web browser: https://wiki.termux.com/wiki/Main_Page.
+At first start a minimal base system is configured (bootstrap). Additional packages are installed via 'pkg install <name>'. All software is compiled with Android NDK for maximum compatibility.
+
+Built from rustyheadbear/termux-app (modern/android16 branch), tracking upstream termux/termux-app.
+GitHub: https://github.com/rustyheadbear/termux-app
+Documentation: See MODERNIZATION.md for technical details and testing checklist.

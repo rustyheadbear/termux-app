@@ -1,0 +1,26 @@
+Termux Modern — современный форк Termux, оптимизированный для Android 15/16 (API 35/36) с поддержкой 16 КБ страниц, типизированных foreground-сервисов и предиктивных жестов «назад».
+
+Ключевые улучшения форка:
+• Выравнивание нативных библиотек под 16 КБ страниц (обязательно на Android 15+)
+• Типизированный Foreground Service (specialUse) — соответствие Android 14+
+• Поддержка предиктивного жеста «назад» (OnBackPressedCallback) для Android 15+
+• Linker-fallback для запуска шелла на targetSdk ≥29 — обходит ограничения exec()
+• Исправлен вызов клавиатуры/IME в TUI-приложениях (opencode, htop, vifm и др.)
+• Обновлённые зависимости: Core 1.15, Material 1.13, Guava 31.1, Desugar 2.1.5
+• minSdk 24 (Android 7), compileSdk 36, двойная сборка APK (target28 стабильный + target35 экспериментальный)
+
+Termux Modern даёт полноценный Linux-терминал на Android без рута:
+* Bash, Zsh, Fish оболочки
+* Редакторы: nano, vim, micro, helix
+* SSH-доступ к серверам (OpenSSH входит в базу)
+* Компиляция: clang, rustc, go, zig
+* Python, Node.js, Lua, Perl — как карманные калькуляторы
+* Git, GitHub CLI для управления проектами
+* Текстовые игры и TUI-приложения с рабочим вводом с клавиатуры
+* 1000+ пакетов через 'pkg' (фронтенд apt), всё пропатчено под Android
+
+При первом запуске настраивается минимальная база (bootstrap). Дополнительные пакеты ставятся через 'pkg install <имя>'. Всё ПО собрано Android NDK для максимальной совместимости.
+
+Собрано из rustyheadbear/termux-app (ветка modern/android16), следим за upstream termux/termux-app.
+GitHub: https://github.com/rustyheadbear/termux-app
+Документация: см. MODERNIZATION.md — технические детали и чек-лист тестирования.
