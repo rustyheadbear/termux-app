@@ -1,0 +1,93 @@
+name: Build Modern (fork)
+
+# Builds this fork's modernized Termux APKs:
+#   - target28: default, safe build (same targetSdk as upstream)
+#   - target35: EXPERIMENTAL build targeting Android 15 (API 35), used to
+#               verify on a real device whether shell startup still works
+#               (see MODERNIZATION.md, "targetSdk dilemma")
+# Pushing a tag like modern-v0.119.0-m1 additionally creates a GitHub
+# Release with both APKs attached, for one-tap download/install.
+
+on:
+  push:
+    branches:
+      - master
+      - 'modern/**'
+    tags:
+      - 'modern-v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-modern-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target_sdk: [28, 35]
+
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@v6
+
+      - name: Setup java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Build APKs (targetSdk ${{ matrix.target_sdk }})
+        shell: bash {0}
+        run: |
+          set -euo pipefail
+          export TERMUX_PACKAGE_VARIANT="apt-android-7"
+          export TERMUX_TARGET_SDK="${{ matrix.target_sdk }}"
+          export TERMUX_APK_VERSION_TAG="modern-target${{ matrix.target_sdk }}-${GITHUB_SHA:0:7}"
+          ./gradlew assembleDebug
+
+          APK_DIR="./app/build/outputs/apk/debug"
+          mkdir -p dist
+          for abi in arm64-v8a universal; do
+            src=$(ls "$APK_DIR"/*_"$abi".apk)
+            dst="dist/termux-modern-target${{ matrix.target_sdk }}_$abi.apk"
+            cp "$src" "$dst"
+            echo "Built $dst ($(du -h "$dst" | cut -f1))"
+          done
+          (cd dist && sha256sum *.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v6
+        with:
+          name: termux-modern-target${{ matrix.target_sdk }}
+          path: dist/
+          retention-days: 90
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/modern-v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all APK artifacts
+        uses: actions/download-artifact@v6
+        with:
+          pattern: termux-modern-target*
+          merge-multiple: true
+          path: dist
+
+      - name: Create GitHub Release with APKs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          ls -la dist
+          gh release create "$GITHUB_REF_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Termux Modern $GITHUB_REF_NAME" \
+            --generate-notes \
+            dist/*.apk dist/SHA256SUMS.txt
