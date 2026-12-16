@@ -2,7 +2,7 @@ apply plugin: 'com.android.library'
 apply plugin: 'maven-publish'
 
 android {
-    namespace "com.termux.view"
+    namespace "com.termux.modern.view"
     compileSdkVersion project.properties.compileSdkVersion.toInteger()
 
     dependencies {
@@ -52,9 +52,9 @@ afterEvaluate {
             // Creates a Maven publication called "release".
             release(MavenPublication) {
                 from components.default
-                groupId = 'com.termux'
+                groupId = 'com.termux.modern'
                 artifactId = 'terminal-view'
-                version = '0.118.0'
+                version = '0.119.0'
                 artifact(sourceJar)
             }
         }
