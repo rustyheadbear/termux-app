@@ -63,7 +63,8 @@
             android:launchMode="singleTask"
             android:resizeableActivity="true"
             android:theme="@style/Theme.TermuxActivity.DayNight.NoActionBar"
-            tools:targetApi="n">
+            tools:targetApi="n"
+            tools:node="replace">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
