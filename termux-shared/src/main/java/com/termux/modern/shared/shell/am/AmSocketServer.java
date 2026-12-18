@@ -7,7 +7,7 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.modern.am.Am;
+import com.termux.am.Am;
 import com.termux.modern.shared.R;
 import com.termux.modern.shared.android.PackageUtils;
 import com.termux.modern.shared.android.PermissionUtils;
