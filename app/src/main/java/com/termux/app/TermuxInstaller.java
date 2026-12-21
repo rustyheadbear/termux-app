@@ -6,6 +6,7 @@ import android.app.ProgressDialog;
 import android.content.Context;
 import android.os.Build;
 import android.os.Environment;
+import android.system.ErrnoException;
 import android.system.Os;
 import android.util.Pair;
 import android.view.WindowManager;
@@ -135,7 +136,7 @@ final class TermuxInstaller {
     }
 
     /** Installs the APT hook that repacks official repo .deb files for this fork's prefix. */
-    private static void installPackageRepackHook(final Activity activity) throws IOException {
+    private static void installPackageRepackHook(final Activity activity) throws IOException, ErrnoException {
         final File script = new File(TERMUX_PREFIX_DIR, REPACK_HOOK_SCRIPT_REL_PATH);
         final File conf = new File(TERMUX_PREFIX_DIR, REPACK_HOOK_CONF_REL_PATH);
 
