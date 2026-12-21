@@ -48,13 +48,19 @@ android {
         targetSdkVersion Integer.parseInt(System.getenv("TERMUX_TARGET_SDK") ?: (project.findProperty("targetSdkVersion") ?: "28").toString())
         versionCode 119
         versionName "0.119.0"
+        // Fork: 10-character package ID so that /data/data/termux.mod has the
+        // same length as /data/data/com.termux and the official bootstrap
+        // binaries can be byte-patched in place (see TermuxInstaller).
+        // The Java namespace stays "com.termux" so component/class names still
+        // match those referenced by bootstrap scripts and termux-am.
+        applicationId "termux.mod"
 
         if (appVersionName) versionName = appVersionName
         validateVersionName(versionName)
 
         buildConfigField "String", "TERMUX_PACKAGE_VARIANT", "\"" + project.ext.packageVariant + "\"" // Used by TermuxApplication class
 
-        manifestPlaceholders.TERMUX_PACKAGE_NAME = "com.termux"
+        manifestPlaceholders.TERMUX_PACKAGE_NAME = "termux.mod"
         manifestPlaceholders.TERMUX_APP_NAME = "Termux"
         manifestPlaceholders.TERMUX_API_APP_NAME = "Termux:API"
         manifestPlaceholders.TERMUX_BOOT_APP_NAME = "Termux:Boot"

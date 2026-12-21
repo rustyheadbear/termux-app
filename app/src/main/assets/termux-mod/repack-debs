@@ -1,0 +1,129 @@
+#!/data/data/termux.mod/files/usr/bin/sh
+# Repack Termux .deb packages built for the official prefix
+# (/data/data/com.termux) so that they install into this fork's prefix
+# (/data/data/termux.mod) and use its package id (termux.mod).
+#
+# This script is installed as an APT DPkg::Pre-Install-Pkgs hook, so it
+# receives the paths of the .deb files about to be unpacked on stdin, one
+# per line. All replacements are same-length, so ELF binaries and other
+# files that embed the prefix/paths can be patched in place safely.
+
+PREFIX="/data/data/termux.mod/files/usr"
+PATH="$PREFIX/bin:$PATH"
+LC_ALL=C
+export PATH LC_ALL
+
+TMPBASE="${TMPDIR:-}"
+if [ -z "$TMPBASE" ] || [ ! -d "$TMPBASE" ] || [ ! -w "$TMPBASE" ]; then
+    TMPBASE="$PREFIX/tmp"
+fi
+
+cleanup_path=""
+cleanup() {
+    if [ -n "$cleanup_path" ]; then
+        rm -rf "$cleanup_path"
+        cleanup_path=""
+    fi
+}
+trap cleanup EXIT HUP INT TERM
+
+sed_patch() {
+    sed \
+        -e 's|data/data/com\.termux|data/data/termux.mod|g' \
+        -e 's|files/apps/com\.termux/|files/apps/termux.mod/|g' \
+        -e 's|com\.termux\.app\.reload_style|termux.mod.app.reload_style|g' \
+        -e 's|com\.termux\.service_wake_lock|termux.mod.service_wake_lock|g' \
+        -e 's|com\.termux\.service_wake_unlock|termux.mod.service_wake_unlock|g' \
+        -e 's|com\.termux/|termux.mod/|g' \
+        -e 's|"com\.termux"|"termux.mod"|g' \
+        -e 's|(com\.termux;|(termux.mod;|g' \
+        "$@"
+}
+
+repack_one() {
+    deb="$1"
+    [ -f "$deb" ] || return 0
+    case "$deb" in
+        *.deb) ;;
+        *) return 0 ;;
+    esac
+
+    tmp="$(mktemp -d "$TMPBASE/repack.XXXXXX")" || return 1
+    cleanup_path="$tmp"
+    root="$tmp/root"
+    if ! mkdir -p "$root" || ! dpkg-deb -R "$deb" "$root"; then
+        cleanup
+        return 1
+    fi
+
+    if [ -d "$root/data/data/com.termux" ]; then
+        if [ -e "$root/data/data/termux.mod" ] || [ -L "$root/data/data/termux.mod" ]; then
+            echo "repack-debs: $deb contains both com.termux and termux.mod paths" >&2
+            cleanup
+            return 1
+        fi
+        if ! mv "$root/data/data/com.termux" "$root/data/data/termux.mod"; then
+            cleanup
+            return 1
+        fi
+    fi
+
+    # dpkg-deb refuses to build if maintainer scripts are not executable, and
+    # some official Termux packages ship preinst/etc with mode 0644.
+    for script in preinst postinst prerm postrm config; do
+        if [ -f "$root/DEBIAN/$script" ]; then
+            chmod 0755 "$root/DEBIAN/$script" || { cleanup; return 1; }
+        fi
+    done
+
+    matched="$(grep -rlaF \
+        -e 'data/data/com.termux' \
+        -e 'files/apps/com.termux/' \
+        -e 'com.termux.app.reload_style' \
+        -e 'com.termux.service_wake_lock' \
+        -e 'com.termux.service_wake_unlock' \
+        -e 'com.termux/' \
+        -e '"com.termux"' \
+        -e '(com.termux;' \
+        "$root" 2>/dev/null || true)"
+    if [ -n "$matched" ]; then
+        if ! printf '%s\n' "$matched" | while IFS= read -r f; do
+            [ -f "$f" ] || continue
+            sed_patch -i "$f" || exit 1
+        done; then
+            cleanup
+            return 1
+        fi
+    fi
+
+    if ! find "$root" -type l 2>/dev/null | while IFS= read -r link; do
+        target="$(readlink "$link")" || continue
+        newtarget="$(printf '%s' "$target" | sed_patch)" || exit 1
+        if [ "$target" != "$newtarget" ]; then
+            rm -f "$link" && ln -s "$newtarget" "$link" || exit 1
+        fi
+    done; then
+        cleanup
+        return 1
+    fi
+
+    newdeb="$deb.termux-mod.$$"
+    if ! dpkg-deb --root-owner-group -Zgzip -b "$root" "$newdeb" >/dev/null; then
+        rm -f "$newdeb"
+        cleanup
+        return 1
+    fi
+    if ! mv -f "$newdeb" "$deb"; then
+        rm -f "$newdeb"
+        cleanup
+        return 1
+    fi
+    cleanup
+    return 0
+}
+
+while IFS= read -r deb; do
+    [ -n "$deb" ] || continue
+    repack_one "$deb" || exit 1
+done
+exit 0

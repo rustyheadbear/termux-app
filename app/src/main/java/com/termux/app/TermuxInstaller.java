@@ -25,9 +25,13 @@ import com.termux.shared.termux.shell.command.environment.TermuxShellEnvironment
 
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.zip.ZipEntry;
@@ -60,6 +64,105 @@ import static com.termux.shared.termux.TermuxConstants.TERMUX_STAGING_PREFIX_DIR
 final class TermuxInstaller {
 
     private static final String LOG_TAG = "TermuxInstaller";
+
+    /**
+     * Fixed-length replacements for the official bootstrap. The official bootstrap binaries,
+     * scripts and dpkg database are built for the com.termux prefix and package. This fork uses
+     * the 10-character package id "termux.mod" so that all replacements keep the exact same
+     * byte length and can be applied in place even to ELF binaries.
+     */
+    private static final String[][] BOOTSTRAP_REPLACEMENTS = new String[][]{
+        {"data/data/com.termux", "data/data/termux.mod"},
+        {"files/apps/com.termux/", "files/apps/termux.mod/"},
+        {"com.termux.app.reload_style", "termux.mod.app.reload_style"},
+        {"com.termux.service_wake_lock", "termux.mod.service_wake_lock"},
+        {"com.termux.service_wake_unlock", "termux.mod.service_wake_unlock"},
+        {"com.termux/", "termux.mod/"},
+        {"\"com.termux\"", "\"termux.mod\""},
+        {"(com.termux;", "(termux.mod;"}
+    };
+
+    /** Relative path of the APT repack hook script inside the bootstrap prefix. */
+    private static final String REPACK_HOOK_SCRIPT_REL_PATH = "libexec/termux-mod/repack-debs";
+
+    /** Relative path of the APT configuration enabling the repack hook. */
+    private static final String REPACK_HOOK_CONF_REL_PATH = "etc/apt/apt.conf.d/99termux-mod-repack";
+
+    private static byte[] replaceAllBytes(final byte[] data, final String fromString, final String toString) {
+        final byte[] from = fromString.getBytes(StandardCharsets.UTF_8);
+        final byte[] to = toString.getBytes(StandardCharsets.UTF_8);
+        if (from.length == 0 || from.length != to.length)
+            throw new IllegalArgumentException("Invalid fixed-length replacement");
+
+        final int first = indexOfBytes(data, from, 0);
+        if (first < 0) return data;
+
+        final byte[] result = data.clone();
+        int index = first;
+        while (index >= 0) {
+            System.arraycopy(to, 0, result, index, to.length);
+            index = indexOfBytes(result, from, index + from.length);
+        }
+        return result;
+    }
+
+    private static int indexOfBytes(final byte[] data, final byte[] search, final int fromIndex) {
+        final int max = data.length - search.length;
+        outer:
+        for (int i = fromIndex; i <= max; i++) {
+            for (int j = 0; j < search.length; j++) {
+                if (data[i + j] != search[j]) continue outer;
+            }
+            return i;
+        }
+        return -1;
+    }
+
+    private static byte[] patchBootstrapBytes(final byte[] data) {
+        byte[] patched = data;
+        for (String[] replacement : BOOTSTRAP_REPLACEMENTS) {
+            patched = replaceAllBytes(patched, replacement[0], replacement[1]);
+        }
+        return patched;
+    }
+
+    private static String patchBootstrapString(final String value) {
+        String patched = value;
+        for (String[] replacement : BOOTSTRAP_REPLACEMENTS) {
+            patched = patched.replace(replacement[0], replacement[1]);
+        }
+        return patched;
+    }
+
+    /** Installs the APT hook that repacks official repo .deb files for this fork's prefix. */
+    private static void installPackageRepackHook(final Activity activity) throws IOException {
+        final File script = new File(TERMUX_PREFIX_DIR, REPACK_HOOK_SCRIPT_REL_PATH);
+        final File conf = new File(TERMUX_PREFIX_DIR, REPACK_HOOK_CONF_REL_PATH);
+
+        Error error = ensureDirectoryExists(script.getParentFile());
+        if (error != null)
+            throw new RuntimeException("Failed to create repack hook directory: " + error.getMessage());
+        error = ensureDirectoryExists(conf.getParentFile());
+        if (error != null)
+            throw new RuntimeException("Failed to create APT config directory: " + error.getMessage());
+
+        try (InputStream in = activity.getAssets().open("termux-mod/repack-debs");
+             FileOutputStream out = new FileOutputStream(script)) {
+            final byte[] buffer = new byte[8192];
+            int readBytes;
+            while ((readBytes = in.read(buffer)) != -1)
+                out.write(buffer, 0, readBytes);
+        }
+        //noinspection OctalInteger
+        Os.chmod(script.getAbsolutePath(), 0700);
+
+        final String confLine = "DPkg::Pre-Install-Pkgs { \"" + script.getAbsolutePath() + "\"; };\n";
+        try (FileOutputStream out = new FileOutputStream(conf)) {
+            out.write(confLine.getBytes(StandardCharsets.UTF_8));
+        }
+        //noinspection OctalInteger
+        Os.chmod(conf.getAbsolutePath(), 0600);
+    }
 
     /** Performs bootstrap setup if necessary. */
     static void setupBootstrapIfNeeded(final Activity activity, final Runnable whenDone) {
@@ -167,7 +270,7 @@ final class TermuxInstaller {
                                     String[] parts = line.split("←");
                                     if (parts.length != 2)
                                         throw new RuntimeException("Malformed symlink line: " + line);
-                                    String oldPath = parts[0];
+                                    String oldPath = patchBootstrapString(parts[0]);
                                     String newPath = TERMUX_STAGING_PREFIX_DIR_PATH + "/" + parts[1];
                                     symlinks.add(Pair.create(oldPath, newPath));
 
@@ -189,10 +292,13 @@ final class TermuxInstaller {
                                 }
 
                                 if (!isDirectory) {
+                                    ByteArrayOutputStream entryBytes = new ByteArrayOutputStream();
+                                    int readBytes;
+                                    while ((readBytes = zipInput.read(buffer)) != -1)
+                                        entryBytes.write(buffer, 0, readBytes);
+                                    byte[] patchedBytes = patchBootstrapBytes(entryBytes.toByteArray());
                                     try (FileOutputStream outStream = new FileOutputStream(targetFile)) {
-                                        int readBytes;
-                                        while ((readBytes = zipInput.read(buffer)) != -1)
-                                            outStream.write(buffer, 0, readBytes);
+                                        outStream.write(patchedBytes);
                                     }
                                     if (zipEntryName.startsWith("bin/") || zipEntryName.startsWith("libexec") ||
                                         zipEntryName.startsWith("lib/apt/apt-helper") || zipEntryName.startsWith("lib/apt/methods")) {
@@ -215,6 +321,9 @@ final class TermuxInstaller {
                     if (!TERMUX_STAGING_PREFIX_DIR.renameTo(TERMUX_PREFIX_DIR)) {
                         throw new RuntimeException("Moving termux prefix staging to prefix directory failed");
                     }
+
+                    Logger.logInfo(LOG_TAG, "Installing package manager prefix rewrite hook.");
+                    installPackageRepackHook(activity);
 
                     Logger.logInfo(LOG_TAG, "Bootstrap packages installed successfully.");
 

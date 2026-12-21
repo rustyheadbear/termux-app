@@ -39,35 +39,31 @@ Upstream держит `targetSdkVersion=28` не по лени: начиная �
 в значения по умолчанию и идём к API 36. Если нет — target28 остаётся
 дефолтом, а target35 остаётся лабораторной веткой.
 
-## Установка: ВАЖНО про подписи и бэкап
+## Установка: параллельно с официальным Termux
 
-Наш APK подписан публичным testkey из upstream (`testkey_untrusted.jks`),
-а официальный Termux — другим ключом. **Поверх официального APK форк НЕ
-встанет** (ошибка подписи/общего UID), а плагины Termux:API / Termux:Boot /
-Termux:Widget (тот же `sharedUserId="com.termux"`, другая подпись) с форком
-работать не будут, пока их не пересоберут тем же ключом. Порядок установки:
+Начиная с ветки `modern/parallel-install` форк ставится **отдельным
+приложением** рядом с официальным Termux и не требует его удаления:
 
-1. Бэкап (в текущем официальном Termux):
+- `applicationId` = `termux.mod`, префикс = `/data/data/termux.mod/files/usr`;
+- Java-namespace и имена классов/компонентов остаются `com.termux.*`
+  (их используют скрипты bootstrap и `am.apk`);
+- при первом запуске официальный bootstrap побайтово патчится под префикс
+  `termux.mod` (все замены равной длины, включая ELF-бинарники), а в APT
+  устанавливается хук `libexec/termux-mod/repack-debs`: при установке
+  пакетов из официального репозитория он перепаковывает `.deb` под
+  `termux.mod`/`/data/data/termux.mod`.
 
-   ```bash
-   termux-setup-storage   # если ещё не сделан
-   cd /data/data/com.termux/files
-   tar czf /sdcard/Download/termux-full-backup.tar.gz home usr
-   ```
+Порядок:
 
-2. Удалить официальный Termux.
-3. Установить APK форка (из Release или из артефактов прогона Actions).
-4. Первый запуск: даст распаковать bootstrap. Затем восстановить данные:
+1. Установить APK форка как обычное приложение (рядом с официальным Termux;
+   старый `com.termux.modern` можно удалить).
+2. Первый запуск: даст распаковать и пропатчить bootstrap.
+3. `pkg update && pkg install htop` — должно работать без ручных правок.
 
-   ```bash
-   cd /data/data/com.termux/files
-   tar xzf /sdcard/Download/termux-full-backup.tar.gz home usr
-   ```
-
-   (`usr` форка — тот же вариант bootstrap `apt-android-7`, совместим.)
-
-5. Откат: переустановить официальный Termux (F-Droid/GitHub) и восстановить
-   тот же бэкап.
+Плагины Termux:API / Termux:Boot / Termux:Widget от официального Termux
+не совместимы с форком (у них `sharedUserId="com.termux"` и другая подпись),
+пока их не пересоберут с `termux.mod` и тем же ключом. Официальный Termux
+и его данные при этом не затрагиваются.
 
 ## Чек-лист проверки target35 на Android 16
 
